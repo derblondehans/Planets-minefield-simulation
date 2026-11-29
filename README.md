@@ -32,7 +32,7 @@ Desktop interface only.
    max field size), or one circle for a given number of torpedoes.
 5. **Color**: *Random* (the default) gives each simulation a palette color no
    other simulation uses yet; or choose one of the 10 colors yourself.
-6. Press **Draw**. Circles are dashed and labeled with torpedoes and radius. Remove simulations one by one or all at
+6. Press **Draw**. Circles are dashed and labeled with radius, mines and torpedoes (e.g. *83 ly, 7000 mines, 70 MK8*). Remove simulations one by one or all at
    once.
 
 Simulations are kept per game in the browser's `localStorage`. A simulation

@@ -6,6 +6,15 @@ script's header; each version is tagged in Git as `vX.Y.Z`.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-11-29
+
+### Changed
+
+- Circle labels show the radius, the mines in the field and the number and
+  type of torpedoes, for example *83 ly, 7000 mines, 70 MK8*. Mark torpedoes
+  are shortened to *MK* and their number; other torpedoes show the first word
+  of their name.
+
 ## [0.3.0] - 2026-11-21
 
 ### Added
@@ -77,6 +86,7 @@ First published version.
 - Simulations are kept per game in the browser and can be removed one by one
   or all at once.
 
+[0.4.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.1.1...v0.1.2

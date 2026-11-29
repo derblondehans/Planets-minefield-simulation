@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         planets.nu Minefield Simulation
 // @namespace    planets-minefield-simulation
-// @version      0.3.0
+// @version      0.4.0
 // @description  Draws simulated minefield sizes on the planets.nu star map. Nothing is sent to the game.
 // @license      Apache-2.0
 // @match        https://planets.nu/*
@@ -265,6 +265,14 @@
         return (obj.kind === "planet" ? "Planet " : "Ship ") + obj.id + " " + obj.name;
     }
 
+    // Short torpedo name for circle labels: "Mark 8 Photon" -> "MK8",
+    // other names keep their first word ("Gamma Bomb" -> "Gamma").
+    function shortTorpName(name) {
+        const mark = /Mark\s*(\d+)/i.exec(name);
+        if (mark) return "MK" + mark[1];
+        return String(name).trim().split(/\s+/)[0] || "T";
+    }
+
     function escapeHtml(text) {
         return String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
@@ -414,7 +422,8 @@
                 ctx.arc(sx, sy, r, 0, Math.PI * 2, false);
                 ctx.stroke();
                 if (r > 12)
-                    ctx.fillText(c.torps + "T · " + c.radius + " ly" + (c.capped ? " (max)" : ""), sx, sy - r - 1);
+                    ctx.fillText(c.radius + " ly, " + c.units + " mines, " + c.torps + " " + shortTorpName(sim.torpName) +
+                        (c.capped ? " (max)" : ""), sx, sy - r - 1);
             }
         }
         ctx.restore();

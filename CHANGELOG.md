@@ -6,6 +6,18 @@ script's header; each version is tagged in Git as `vX.Y.Z`.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-11-29
+
+### Added
+
+- Star clusters and debris disks limit the fields, as the host does after
+  laying mines: a field may not reach into a star cluster's core plus 10 ly,
+  nor into a debris disk. Its radius becomes the distance to that border and
+  its mines that radius squared. Such a circle is labeled *(star cluster)* or
+  *(debris disk)*, it is the last one of the simulation, and the panel says
+  where the field stops. A location inside a debris disk gives no simulation,
+  because the host destroys a field there.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added
@@ -96,6 +108,7 @@ First published version.
 - Simulations are kept per game in the browser and can be removed one by one
   or all at once.
 
+[0.6.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.2.0...v0.3.0

@@ -51,6 +51,13 @@ Taken from the planets.nu client (`nu.js`, `LayMinefield`, `minefieldRadius`):
   advantage *Lay Large Minefields*
 - laying inside an existing field adds the mines to that field
 
+Then, as the host does it (`nu.js`, `TerrainReducesMinefields`):
+
+- a field may not reach into a star cluster's core plus 10 ly, nor into a
+  debris disk; its radius becomes the distance to that border (rounded up)
+  and its mines that radius squared
+- a field whose center lies inside a debris disk is destroyed
+
 With *After decay*, from the planets.nu help
 ([Minefields](https://help.planets.nu/minefields),
 [Nebulas](https://help.planets.nu/nebulas)):

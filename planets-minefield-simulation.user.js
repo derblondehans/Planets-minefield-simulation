@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         planets.nu Minefield Simulation
 // @namespace    planets-minefield-simulation
-// @version      0.5.0
+// @version      0.6.0
 // @description  Draws simulated minefield sizes on the planets.nu star map. Nothing is sent to the game.
 // @license      Apache-2.0
 // @match        https://planets.nu/*
@@ -201,6 +201,21 @@
                 .map((n) => ({ x: n.x, y: n.y, radius: n.radius }));
         },
 
+        // Star clusters with the radius of their core; empty when missing.
+        starClusters() {
+            if (!Array.isArray(vgap.stars)) return [];
+            return vgap.stars
+                .filter((st) => st && typeof st.x === "number" && typeof st.y === "number" && typeof st.radius === "number")
+                .map((st) => ({ x: st.x, y: st.y, radius: st.radius, name: String(st.name ?? "") }));
+        },
+
+        // Debris disks: planets with debrisdisk > 1, which is the disk's radius.
+        debrisDisks() {
+            return vgap.planets
+                .filter((pl) => pl && pl.id > 0 && pl.debrisdisk > 1)
+                .map((pl) => ({ x: pl.x, y: pl.y, radius: pl.debrisdisk, name: String(pl.name ?? "") }));
+        },
+
         distance(x1, y1, x2, y2) {
             if (isFn(vgap.getSphereDistance)) return vgap.getSphereDistance(x1, y1, x2, y2);
             return Math.sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
@@ -225,7 +240,10 @@
         const circles = [];
         for (const c of sim.circles) {
             if (!c || !isNum(c.torps) || !isNum(c.units) || !isNum(c.radius)) return null;
-            circles.push({ torps: c.torps, units: c.units, radius: c.radius, capped: c.capped === true, nebula: c.nebula === true });
+            circles.push({
+                torps: c.torps, units: c.units, radius: c.radius, capped: c.capped === true, nebula: c.nebula === true,
+                blockedBy: c.blockedBy === "star" || c.blockedBy === "debris" ? c.blockedBy : null,
+            });
         }
         return {
             id: sim.id,
@@ -308,28 +326,63 @@
         return Math.max(0, Math.round(units * (inNebula ? 0.85 : 0.95)) - 1);
     }
 
+    // Terrain after laying (nu.js, TerrainReducesMinefields): a field may not
+    // reach into a star cluster's core plus 10 ly, nor into a debris disk.
+    // Where it would, its radius becomes the distance to that border (rounded
+    // up) and its mines that radius squared. A field whose center lies inside
+    // a debris disk is destroyed. Returns the mines and what limited them.
+    function terrainLimit(x, y, units, terrain) {
+        let radius = minefieldRadius(units);
+        let blockedBy = null;
+        for (const st of terrain.stars) {
+            const dist = game.distance(x, y, st.x, st.y);
+            if (dist < st.radius + 10 + radius) {
+                radius = Math.max(0, Math.ceil(dist) - st.radius - 10);
+                units = radius * radius;
+                blockedBy = "star";
+            }
+        }
+        for (const dd of terrain.debris) {
+            const dist = game.distance(x, y, dd.x, dd.y);
+            if (dist < dd.radius) {
+                radius = 0;
+                units = 0;
+                blockedBy = "debris";
+            } else if (dist < dd.radius + radius) {
+                radius = Math.max(0, Math.ceil(dist) - dd.radius);
+                units = radius * radius;
+                blockedBy = "debris";
+            }
+        }
+        return { units, blockedBy };
+    }
+
     // A field touches a nebula when the two circles overlap.
     function touchesNebula(x, y, radius, nebulas) {
         return nebulas.some((n) => game.distance(x, y, n.x, n.y) < radius + n.radius);
     }
 
-    // With decay, each circle shows the field after the decay of the turn it
-    // was laid: the field is laid first, then decays by 5%, or by 15% when the
-    // laid field touches a nebula.
+    // Order of the host: lay the mines (up to the max field size), cut the
+    // field back at star clusters and debris disks, then decay. With decay,
+    // each circle shows the field after the decay of the turn it was laid:
+    // 5%, or 15% when the field touches a nebula. Once terrain limits the
+    // field, more torpedoes no longer change it, so the circles stop there.
     function buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, torpCounts, decay) {
         const cap = Math.max(maxUnits, baseUnits);
+        const terrain = { stars: game.starClusters(), debris: game.debrisDisks() };
         const nebulas = decay ? game.nebulas() : [];
         const circles = [];
         for (const torps of torpCounts) {
             const wanted = baseUnits + torps * unitsPerTorp;
-            let units = Math.min(cap, wanted);
+            const limited = terrainLimit(x, y, Math.min(cap, wanted), terrain);
+            let units = limited.units;
             let nebula = false;
-            if (decay) {
+            if (decay && units > 0) {
                 nebula = touchesNebula(x, y, minefieldRadius(units), nebulas);
                 units = decayedUnits(units, nebula);
             }
-            circles.push({ torps, units, radius: minefieldRadius(units), capped: wanted > cap, nebula });
-            if (wanted >= cap) break;
+            circles.push({ torps, units, radius: minefieldRadius(units), capped: wanted > cap, nebula, blockedBy: limited.blockedBy });
+            if (wanted >= cap || limited.blockedBy) break;
         }
         return circles;
     }
@@ -397,6 +450,16 @@
             counts = [torps];
         }
 
+        const circles = buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, counts, decay);
+        const last = circles[circles.length - 1];
+        if (last.blockedBy === "debris" && last.units === 0) {
+            msg.textContent = "This location is inside a debris disk. A minefield laid here is destroyed.";
+            return;
+        }
+        if (last.blockedBy)
+            msg.textContent = "The field stops growing at " + last.radius + " ly: it would reach into a " +
+                (last.blockedBy === "star" ? "star cluster's core plus 10 ly." : "debris disk.");
+
         const torp = game.torpedoes().find((t) => t.id === torpId);
         simulations.push({
             id: Date.now(),
@@ -409,7 +472,7 @@
             baseUnits,
             baseFieldId: base ? base.id : null,
             decay,
-            circles: buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, counts, decay),
+            circles,
         });
         saveSimulations();
         renderList();
@@ -454,7 +517,9 @@
                 ctx.stroke();
                 if (r > 12)
                     ctx.fillText(c.radius + " ly, " + c.units + " mines, " + c.torps + " " + shortTorpName(sim.torpName) +
-                        (c.capped ? " (max)" : "") + (c.nebula ? " (nebula)" : ""), sx, sy - r - 1);
+                        (c.capped ? " (max)" : "") + (c.nebula ? " (nebula)" : "") +
+                        (c.blockedBy === "star" ? " (star cluster)" : c.blockedBy === "debris" ? " (debris disk)" : ""),
+                        sx, sy - r - 1);
             }
         }
         ctx.restore();
@@ -589,7 +654,8 @@
                 ? sim.circles.length + " circles up to " + last.torps + "T / " + last.radius + " ly"
                 : last.torps + "T → " + last.units + " mines, " + last.radius + " ly";
             const base = (sim.baseFieldId !== null ? ", adds to field #" + sim.baseFieldId : "") +
-                (sim.decay ? ", after decay" : "");
+                (sim.decay ? ", after decay" : "") +
+                (last.blockedBy === "star" ? ", stopped by a star cluster" : last.blockedBy === "debris" ? ", stopped by a debris disk" : "");
             return "<div class='mfs-item'><span class='mfs-swatch' style='background:" + escapeHtml(sim.color) + "'></span>" +
                 "<span>" + escapeHtml(sim.label) + ", " + escapeHtml(sim.torpName) + escapeHtml(base) + ": " + escapeHtml(what) + "</span>" +
                 "<button data-remove='" + escapeHtml(sim.id) + "' title='Remove'>✕</button></div>";

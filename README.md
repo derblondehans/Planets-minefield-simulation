@@ -26,7 +26,9 @@ Desktop interface only.
 3. **Torpedo type**: the torpedoes of the game, with their mines per torpedo.
    Tick *Robots (4× mines)* to simulate the Robot bonus; it is off by default
    and never set automatically. The *max field size* is preset from your race
-   and can be changed.
+   and can be changed. Tick *After decay* to see each field after the decay
+   of the turn it is laid (5% of the mines, 15% when the field touches a
+   nebula); such circles are labeled *(nebula)*.
 4. **Torpedoes**: either *all circles in steps of 10 torpedoes* up to a
    maximum number of torpedoes (250 by default; the circles also stop at the
    max field size), or one circle for a given number of torpedoes.
@@ -49,7 +51,16 @@ Taken from the planets.nu client (`nu.js`, `LayMinefield`, `minefieldRadius`):
   advantage *Lay Large Minefields*
 - laying inside an existing field adds the mines to that field
 
-Not simulated: hidden mines, mine decay over turns, `md*` friendly codes.
+With *After decay*, from the planets.nu help
+([Minefields](https://help.planets.nu/minefields),
+[Nebulas](https://help.planets.nu/nebulas)):
+
+- one turn of decay: mines = round(mines × 0.95) − 1
+- in a nebula (the field's circle overlaps a nebula's circle):
+  mines = round(mines × 0.85) − 1
+
+Not simulated: hidden mines, decay over more than one turn, `md*` friendly
+codes.
 
 ## When planets.nu changes
 

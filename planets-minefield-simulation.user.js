@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         planets.nu Minefield Simulation
 // @namespace    planets-minefield-simulation
-// @version      0.4.0
+// @version      0.5.0
 // @description  Draws simulated minefield sizes on the planets.nu star map. Nothing is sent to the game.
 // @license      Apache-2.0
 // @match        https://planets.nu/*
@@ -193,6 +193,14 @@
             }
         },
 
+        // Nebulas of the map; empty when the client has none or has changed.
+        nebulas() {
+            if (!Array.isArray(vgap.nebulas)) return [];
+            return vgap.nebulas
+                .filter((n) => n && typeof n.x === "number" && typeof n.y === "number" && typeof n.radius === "number")
+                .map((n) => ({ x: n.x, y: n.y, radius: n.radius }));
+        },
+
         distance(x1, y1, x2, y2) {
             if (isFn(vgap.getSphereDistance)) return vgap.getSphereDistance(x1, y1, x2, y2);
             return Math.sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
@@ -217,7 +225,7 @@
         const circles = [];
         for (const c of sim.circles) {
             if (!c || !isNum(c.torps) || !isNum(c.units) || !isNum(c.radius)) return null;
-            circles.push({ torps: c.torps, units: c.units, radius: c.radius, capped: c.capped === true });
+            circles.push({ torps: c.torps, units: c.units, radius: c.radius, capped: c.capped === true, nebula: c.nebula === true });
         }
         return {
             id: sim.id,
@@ -230,6 +238,7 @@
             unitsPerTorp: isNum(sim.unitsPerTorp) ? sim.unitsPerTorp : 0,
             baseUnits: isNum(sim.baseUnits) ? sim.baseUnits : 0,
             baseFieldId: isNum(sim.baseFieldId) ? sim.baseFieldId : null,
+            decay: sim.decay === true,
             circles,
         };
     }
@@ -293,13 +302,33 @@
 
     // ---------- simulation ----------
 
-    function buildCircles(baseUnits, unitsPerTorp, maxUnits, torpCounts) {
+    // One turn of decay (planets.nu help, Minefields): normal
+    // round(units * 0.95) - 1, in a nebula round(units * 0.85) - 1.
+    function decayedUnits(units, inNebula) {
+        return Math.max(0, Math.round(units * (inNebula ? 0.85 : 0.95)) - 1);
+    }
+
+    // A field touches a nebula when the two circles overlap.
+    function touchesNebula(x, y, radius, nebulas) {
+        return nebulas.some((n) => game.distance(x, y, n.x, n.y) < radius + n.radius);
+    }
+
+    // With decay, each circle shows the field after the decay of the turn it
+    // was laid: the field is laid first, then decays by 5%, or by 15% when the
+    // laid field touches a nebula.
+    function buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, torpCounts, decay) {
         const cap = Math.max(maxUnits, baseUnits);
+        const nebulas = decay ? game.nebulas() : [];
         const circles = [];
         for (const torps of torpCounts) {
             const wanted = baseUnits + torps * unitsPerTorp;
-            const units = Math.min(cap, wanted);
-            circles.push({ torps, units, radius: minefieldRadius(units), capped: wanted > cap });
+            let units = Math.min(cap, wanted);
+            let nebula = false;
+            if (decay) {
+                nebula = touchesNebula(x, y, minefieldRadius(units), nebulas);
+                units = decayedUnits(units, nebula);
+            }
+            circles.push({ torps, units, radius: minefieldRadius(units), capped: wanted > cap, nebula });
             if (wanted >= cap) break;
         }
         return circles;
@@ -340,6 +369,7 @@
         const maxUnits = parseInt(panel.querySelector("#mfs-max").value, 10);
         const mode = panel.querySelector("input[name=mfs-mode]:checked").value;
         const unitsPerTorp = torpId * torpId * (robots ? 4 : 1);
+        const decay = panel.querySelector("#mfs-decay").checked;
 
         let base = null;
         const choice = panel.querySelector("input[name=mfs-field]:checked");
@@ -378,7 +408,8 @@
             unitsPerTorp,
             baseUnits,
             baseFieldId: base ? base.id : null,
-            circles: buildCircles(baseUnits, unitsPerTorp, maxUnits, counts),
+            decay,
+            circles: buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, counts, decay),
         });
         saveSimulations();
         renderList();
@@ -423,7 +454,7 @@
                 ctx.stroke();
                 if (r > 12)
                     ctx.fillText(c.radius + " ly, " + c.units + " mines, " + c.torps + " " + shortTorpName(sim.torpName) +
-                        (c.capped ? " (max)" : ""), sx, sy - r - 1);
+                        (c.capped ? " (max)" : "") + (c.nebula ? " (nebula)" : ""), sx, sy - r - 1);
             }
         }
         ctx.restore();
@@ -557,7 +588,8 @@
             const what = sim.circles.length > 1
                 ? sim.circles.length + " circles up to " + last.torps + "T / " + last.radius + " ly"
                 : last.torps + "T → " + last.units + " mines, " + last.radius + " ly";
-            const base = sim.baseFieldId !== null ? ", adds to field #" + sim.baseFieldId : "";
+            const base = (sim.baseFieldId !== null ? ", adds to field #" + sim.baseFieldId : "") +
+                (sim.decay ? ", after decay" : "");
             return "<div class='mfs-item'><span class='mfs-swatch' style='background:" + escapeHtml(sim.color) + "'></span>" +
                 "<span>" + escapeHtml(sim.label) + ", " + escapeHtml(sim.torpName) + escapeHtml(base) + ": " + escapeHtml(what) + "</span>" +
                 "<button data-remove='" + escapeHtml(sim.id) + "' title='Remove'>✕</button></div>";
@@ -669,6 +701,7 @@
       <option value="22500">22500 mines (150 ly, Lay Large Minefields)</option>
     </select>
   </label>
+  <label class="mfs-row"><input type="checkbox" id="mfs-decay"> After decay (5% of the mines, 15% in a nebula)</label>
 </div>
 <div class="mfs-section">
   <div class="mfs-label">Torpedoes</div>

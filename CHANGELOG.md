@@ -6,6 +6,16 @@ script's header; each version is tagged in Git as `vX.Y.Z`.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-11-29
+
+### Added
+
+- A checkbox *After decay* under the max field size. When it is ticked, each
+  circle shows the field after the decay of the turn it was laid:
+  round(mines × 0.95) − 1, or round(mines × 0.85) − 1 when the field touches
+  a nebula. Such circles are labeled *(nebula)*, and the simulation list says
+  *after decay*. Off by default.
+
 ## [0.4.0] - 2026-11-29
 
 ### Changed
@@ -86,6 +96,7 @@ First published version.
 - Simulations are kept per game in the browser and can be removed one by one
   or all at once.
 
+[0.5.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.1.2...v0.2.0

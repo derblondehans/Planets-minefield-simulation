@@ -14,6 +14,16 @@ Desktop interface only.
 3. Open a game on planets.nu. A **Minefields** button appears at the bottom left
    of the map.
 
+### Shared button bar
+
+The planets.nu userscripts Minefields, MS calc, Check turn and Turn tasks share
+one button bar at the bottom left of the map, in this order. Each script works
+on its own: whichever starts first creates the bar, the others add their
+buttons to it. If you use several of them, update all of them to a version with
+the bar (Minefields 0.7.0, MS calc 0.4.0, Check turn 0.4.0, Turn tasks 0.2.0 or
+later). An older version still puts its button at a fixed position and may
+cover another one.
+
 ## Use
 
 1. **Location**: click *Pick on map* and then click on the map (a planet or ship

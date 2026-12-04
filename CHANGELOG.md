@@ -6,6 +6,15 @@ script's header; each version is tagged in Git as `vX.Y.Z`.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.0] - 2026-12-04
+
+### Changed
+
+- The Minefields button now sits in a button bar shared with the other planets.nu
+  userscripts (Minefields, MS calc, Check turn, Turn tasks, in this order), so
+  the buttons no longer overlap. The script still works on its own: if it
+  starts first, it creates the bar itself. The panel opens above the button.
+
 ## [0.6.0] - 2026-11-29
 
 ### Added
@@ -108,6 +117,7 @@ First published version.
 - Simulations are kept per game in the browser and can be removed one by one
   or all at once.
 
+[0.7.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.3.0...v0.4.0

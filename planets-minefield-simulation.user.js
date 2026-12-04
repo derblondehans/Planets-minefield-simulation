@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         planets.nu Minefield Simulation
 // @namespace    planets-minefield-simulation
-// @version      0.6.0
+// @version      0.7.0
 // @description  Draws simulated minefield sizes on the planets.nu star map. Nothing is sent to the game.
 // @license      Apache-2.0
 // @match        https://planets.nu/*
@@ -700,10 +700,43 @@
         renderList();
     }
 
+    // ---------- shared button bar ----------
+    // The planets.nu userscripts Minefields, MS calc, Check turn and Turn
+    // tasks share one button bar at the bottom left of the map. Each script
+    // carries this same code and works on its own: the first script that
+    // starts creates the bar, the others add their button to it. The buttons
+    // are sorted by their order number, whichever script starts first:
+    // Minefields 10, MS calc 20, Check turn 30, Turn tasks 40.
+
+    const BUTTON_BAR_ID = "planets-addon-bar";
+
+    function addToButtonBar(button, order) {
+        let bar = document.getElementById(BUTTON_BAR_ID);
+        if (!bar) {
+            bar = document.createElement("div");
+            bar.id = BUTTON_BAR_ID;
+            // pointer-events: the gaps between the buttons do not block the map
+            bar.style.cssText = "position: fixed; left: 10px; bottom: 10px; z-index: 10001; display: flex; gap: 8px; " +
+                "align-items: flex-end; pointer-events: none;";
+            document.body.appendChild(bar);
+        }
+        button.setAttribute("data-order", String(order));
+        button.style.pointerEvents = "auto";
+        const next = Array.from(bar.children).find((b) => Number(b.getAttribute("data-order")) > order);
+        bar.insertBefore(button, next || null);
+    }
+
+    // Opens the panel above its button.
+    function placePanel(panelElement, button) {
+        if (!panelElement || !button) return;
+        const rect = button.getBoundingClientRect();
+        if (rect.width > 0) panelElement.style.left = Math.max(0, Math.round(rect.left)) + "px";
+    }
+
     function createPanel() {
         const style = document.createElement("style");
         style.textContent = `
-#mfs-toggle { position: fixed; left: 10px; bottom: 10px; z-index: 10001; padding: 6px 10px; background: #1d2533; color: #ffcc00;
+#mfs-toggle { padding: 6px 10px; background: #1d2533; color: #ffcc00;
   border: 1px solid #ffcc00; border-radius: 4px; font: 12px Arial, sans-serif; cursor: pointer; }
 #mfs-panel { position: fixed; left: 10px; bottom: 46px; z-index: 10001; width: 340px; max-height: 70vh; overflow-y: auto;
   background: rgba(20, 26, 36, 0.95); color: #ddd; border: 1px solid #556; border-radius: 6px; padding: 10px;
@@ -736,7 +769,7 @@
         toggle.id = "mfs-toggle";
         toggle.textContent = "Minefields";
         toggle.style.display = "none";
-        document.body.appendChild(toggle);
+        addToButtonBar(toggle, 10);
 
         panel = document.createElement("div");
         panel.id = "mfs-panel";
@@ -800,6 +833,7 @@
 
         toggle.addEventListener("click", () => {
             const open = panel.style.display !== "block";
+            if (open) placePanel(panel, toggle);
             panel.style.display = open ? "block" : "none";
             if (open && compatible && game.ready()) {
                 fillTorpedoes();

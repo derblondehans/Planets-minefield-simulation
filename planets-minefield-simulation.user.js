@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         planets.nu Minefield Simulation
 // @namespace    planets-minefield-simulation
-// @version      0.7.0
+// @version      0.8.0
 // @description  Draws simulated minefield sizes on the planets.nu star map. Nothing is sent to the game.
 // @license      Apache-2.0
 // @match        https://planets.nu/*
@@ -707,6 +707,7 @@
     // starts creates the bar, the others add their button to it. The buttons
     // are sorted by their order number, whichever script starts first:
     // Minefields 10, MS calc 20, Check turn 30, Turn tasks 40.
+    // Change this block only in all four scripts at once, so it stays the same.
 
     const BUTTON_BAR_ID = "planets-addon-bar";
 
@@ -726,11 +727,26 @@
         bar.insertBefore(button, next || null);
     }
 
-    // Opens the panel above its button.
-    function placePanel(panelElement, button) {
-        if (!panelElement || !button) return;
-        const rect = button.getBoundingClientRect();
-        if (rect.width > 0) panelElement.style.left = Math.max(0, Math.round(rect.left)) + "px";
+    // Only one panel of these scripts is open at a time. A script that opens
+    // its panel sends this event; the other scripts close their own panels.
+    const PANEL_OPEN_EVENT = "planets-addon-panel-open";
+
+    // Call before a panel opens: places it above its button and tells the
+    // other scripts to close their panels.
+    function prepareOpenPanel(panelElement, button) {
+        if (!panelElement) return;
+        if (button) {
+            const rect = button.getBoundingClientRect();
+            if (rect.width > 0) panelElement.style.left = Math.max(0, Math.round(rect.left)) + "px";
+        }
+        document.dispatchEvent(new CustomEvent(PANEL_OPEN_EVENT, { detail: { id: panelElement.id } }));
+    }
+
+    // Calls close() when another script's panel opens while this one is open.
+    function closeWhenOtherPanelOpens(panelElement, close) {
+        document.addEventListener(PANEL_OPEN_EVENT, (e) => {
+            if (e.detail && e.detail.id !== panelElement.id && panelElement.style.display === "block") close();
+        });
     }
 
     function createPanel() {
@@ -826,6 +842,10 @@
   <div id="mfs-list"></div>
 </div>`;
         document.body.appendChild(panel);
+        closeWhenOtherPanelOpens(panel, () => {
+            panel.style.display = "none";
+            stopPick();
+        });
 
         // Keep the game's keyboard shortcuts away from the panel's inputs.
         for (const type of ["keydown", "keyup", "keypress"])
@@ -833,7 +853,7 @@
 
         toggle.addEventListener("click", () => {
             const open = panel.style.display !== "block";
-            if (open) placePanel(panel, toggle);
+            if (open) prepareOpenPanel(panel, toggle);
             panel.style.display = open ? "block" : "none";
             if (open && compatible && game.ready()) {
                 fillTorpedoes();

@@ -6,6 +6,15 @@ script's header; each version is tagged in Git as `vX.Y.Z`.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.1] - 2026-12-10
+
+### Fixed
+
+- Leaving a game (End Turn or Exit) now hides the button and the panel. Before,
+  they stayed on the account page with the game list
+  ([Planets-Turn-Checker#2](https://github.com/derblondehans/Planets-Turn-Checker/issues/2)). This applies to all scripts of the
+  shared button bar.
+
 ## [0.8.0] - 2026-12-04
 
 ### Changed
@@ -125,6 +134,7 @@ First published version.
 - Simulations are kept per game in the browser and can be removed one by one
   or all at once.
 
+[0.8.1]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.5.0...v0.6.0

@@ -109,6 +109,11 @@ To release a new version:
 3. Commit, then tag the commit: `git tag -a vX.Y.Z -m "<the version's notes>"`.
 4. Push the commit and the tag: `git push && git push origin vX.Y.Z`.
 
+## More planets.nu userscripts
+
+- [Planets Turn Checker](https://github.com/derblondehans/Planets-Turn-Checker):
+  checks your turn for common manual mistakes before you end it.
+
 ## Support
 
 Do you enjoy the Planets Minefield Simulation? I build and maintain it in my

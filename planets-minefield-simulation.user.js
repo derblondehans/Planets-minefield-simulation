@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         planets.nu Minefield Simulation
 // @namespace    planets-minefield-simulation
-// @version      0.8.1
+// @version      0.9.0
 // @description  Draws simulated minefield sizes on the planets.nu star map. Nothing is sent to the game.
 // @license      Apache-2.0
 // @match        https://planets.nu/*
@@ -17,6 +17,9 @@
  *   radius = floor(sqrt(units)), at most 150
  *   max units per field: 10000 (100 ly), 22500 (150 ly) with "Lay Large Minefields"
  *   laying inside an existing field adds the units to that field (at its center)
+ * Option "Own ships sweep first" (host order: sweep before movement and decay):
+ *   the simulated field is treated as an enemy field; own ships on Minesweep
+ *   within radius + 5 ly sweep beams * beam type ^ 2 * 4 units, in order of id
  * The script only draws on the map. It never changes or saves game data.
  */
 (function () {
@@ -216,6 +219,17 @@
                 .map((pl) => ({ x: pl.x, y: pl.y, radius: pl.debrisdisk, name: String(pl.name ?? "") }));
         },
 
+        // The player's own ships on the Minesweep mission (1) that carry
+        // beams, at their position before movement, sorted by id. Empty when
+        // the client has no ship list.
+        sweepers() {
+            if (!Array.isArray(vgap.myships)) return [];
+            return vgap.myships
+                .filter((s) => s && s.id > 0 && s.mission === 1 && s.beams > 0 && s.beamid > 0)
+                .map((s) => ({ id: s.id, x: s.x, y: s.y, beams: s.beams, beamid: s.beamid }))
+                .sort((a, b) => a.id - b.id);
+        },
+
         distance(x1, y1, x2, y2) {
             if (isFn(vgap.getSphereDistance)) return vgap.getSphereDistance(x1, y1, x2, y2);
             return Math.sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
@@ -243,6 +257,8 @@
             circles.push({
                 torps: c.torps, units: c.units, radius: c.radius, capped: c.capped === true, nebula: c.nebula === true,
                 blockedBy: c.blockedBy === "star" || c.blockedBy === "debris" ? c.blockedBy : null,
+                swept: isNum(c.swept) ? c.swept : 0,
+                sweptBy: Array.isArray(c.sweptBy) ? c.sweptBy.filter(isNum) : [],
             });
         }
         return {
@@ -257,6 +273,7 @@
             baseUnits: isNum(sim.baseUnits) ? sim.baseUnits : 0,
             baseFieldId: isNum(sim.baseFieldId) ? sim.baseFieldId : null,
             decay: sim.decay === true,
+            sweep: sim.sweep === true,
             circles,
         };
     }
@@ -362,26 +379,61 @@
         return nebulas.some((n) => game.distance(x, y, n.x, n.y) < radius + n.radius);
     }
 
+    // Mines one ship sweeps per turn from a normal minefield:
+    // beams x beam type squared x 4 (planets.nu help / Host rule).
+    function sweepRate(ship) {
+        return ship.beams * ship.beamid * ship.beamid * 4;
+    }
+
+    // Own ships on the Minesweep mission sweep the simulated field, which is
+    // assumed to be an enemy field. Ships sweep before movement, so their
+    // current position counts. In order of id, each ship within the field's
+    // radius + 5 ly sweeps its rate; the radius is computed again from the
+    // remaining mines before the next ship is checked.
+    function sweepField(x, y, units, sweepers) {
+        const sweptBy = [];
+        let swept = 0;
+        for (const ship of sweepers) {
+            if (units <= 0) break;
+            if (game.distance(x, y, ship.x, ship.y) > minefieldRadius(units) + 5) continue;
+            const removed = Math.min(units, sweepRate(ship));
+            units -= removed;
+            swept += removed;
+            sweptBy.push(ship.id);
+        }
+        return { units, swept, sweptBy };
+    }
+
     // Order of the host: lay the mines (up to the max field size), cut the
-    // field back at star clusters and debris disks, then decay. With decay,
-    // each circle shows the field after the decay of the turn it was laid:
-    // 5%, or 15% when the field touches a nebula. Once terrain limits the
-    // field, more torpedoes no longer change it, so the circles stop there.
-    function buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, torpCounts, decay) {
+    // field back at star clusters and debris disks, sweep with own ships
+    // (option), then decay. With decay, each circle shows the field after the
+    // decay of the turn it was laid: 5%, or 15% when the field touches a
+    // nebula. Once terrain limits the field, more torpedoes no longer change
+    // it, so the circles stop there.
+    function buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, torpCounts, decay, sweep) {
         const cap = Math.max(maxUnits, baseUnits);
         const terrain = { stars: game.starClusters(), debris: game.debrisDisks() };
         const nebulas = decay ? game.nebulas() : [];
+        const sweepers = sweep ? game.sweepers() : [];
         const circles = [];
         for (const torps of torpCounts) {
             const wanted = baseUnits + torps * unitsPerTorp;
             const limited = terrainLimit(x, y, Math.min(cap, wanted), terrain);
             let units = limited.units;
+            let swept = 0;
+            let sweptBy = [];
+            if (sweep && units > 0) {
+                const result = sweepField(x, y, units, sweepers);
+                units = result.units;
+                swept = result.swept;
+                sweptBy = result.sweptBy;
+            }
             let nebula = false;
             if (decay && units > 0) {
                 nebula = touchesNebula(x, y, minefieldRadius(units), nebulas);
                 units = decayedUnits(units, nebula);
             }
-            circles.push({ torps, units, radius: minefieldRadius(units), capped: wanted > cap, nebula, blockedBy: limited.blockedBy });
+            circles.push({ torps, units, radius: minefieldRadius(units), capped: wanted > cap, nebula, blockedBy: limited.blockedBy, swept, sweptBy });
             if (wanted >= cap || limited.blockedBy) break;
         }
         return circles;
@@ -423,6 +475,7 @@
         const mode = panel.querySelector("input[name=mfs-mode]:checked").value;
         const unitsPerTorp = torpId * torpId * (robots ? 4 : 1);
         const decay = panel.querySelector("#mfs-decay").checked;
+        const sweep = panel.querySelector("#mfs-sweep").checked;
 
         let base = null;
         const choice = panel.querySelector("input[name=mfs-field]:checked");
@@ -434,7 +487,7 @@
         const y = base ? base.y : currentLocation.y;
 
         let counts;
-        if (mode === "steps") {
+        if (mode === "steps" && !sweep) {
             const maxTorps = parseInt(panel.querySelector("#mfs-steps-max").value, 10);
             if (!(maxTorps > 0)) {
                 msg.textContent = "Enter a maximum number of torpedoes above 0.";
@@ -450,15 +503,21 @@
             counts = [torps];
         }
 
-        const circles = buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, counts, decay);
+        const circles = buildCircles(x, y, baseUnits, unitsPerTorp, maxUnits, counts, decay, sweep);
         const last = circles[circles.length - 1];
         if (last.blockedBy === "debris" && last.units === 0) {
             msg.textContent = "This location is inside a debris disk. A minefield laid here is destroyed.";
             return;
         }
+        if (sweep && last.units === 0 && last.swept > 0) {
+            msg.textContent = "No mines remain: your ships sweep " + last.swept + " mines (ships " + last.sweptBy.join(", ") + ").";
+            return;
+        }
         if (last.blockedBy)
             msg.textContent = "The field stops growing at " + last.radius + " ly: it would reach into a " +
                 (last.blockedBy === "star" ? "star cluster's core plus 10 ly." : "debris disk.");
+        if (sweep && last.swept === 0)
+            msg.textContent = (msg.textContent ? msg.textContent + " " : "") + "No own ship on Minesweep is in range of this field.";
 
         const torp = game.torpedoes().find((t) => t.id === torpId);
         simulations.push({
@@ -472,6 +531,7 @@
             baseUnits,
             baseFieldId: base ? base.id : null,
             decay,
+            sweep,
             circles,
         });
         saveSimulations();
@@ -517,7 +577,7 @@
                 ctx.stroke();
                 if (r > 12)
                     ctx.fillText(c.radius + " ly, " + c.units + " mines, " + c.torps + " " + shortTorpName(sim.torpName) +
-                        (c.capped ? " (max)" : "") + (c.nebula ? " (nebula)" : "") +
+                        (c.capped ? " (max)" : "") + (c.swept > 0 ? " (swept)" : "") + (c.nebula ? " (nebula)" : "") +
                         (c.blockedBy === "star" ? " (star cluster)" : c.blockedBy === "debris" ? " (debris disk)" : ""),
                         sx, sy - r - 1);
             }
@@ -654,6 +714,7 @@
                 ? sim.circles.length + " circles up to " + last.torps + "T / " + last.radius + " ly"
                 : last.torps + "T → " + last.units + " mines, " + last.radius + " ly";
             const base = (sim.baseFieldId !== null ? ", adds to field #" + sim.baseFieldId : "") +
+                (sim.sweep ? (last.swept > 0 ? ", swept " + last.swept + " by ships " + last.sweptBy.join(", ") : ", no sweeper in range") : "") +
                 (sim.decay ? ", after decay" : "") +
                 (last.blockedBy === "star" ? ", stopped by a star cluster" : last.blockedBy === "debris" ? ", stopped by a debris disk" : "");
             return "<div class='mfs-item'><span class='mfs-swatch' style='background:" + escapeHtml(sim.color) + "'></span>" +
@@ -840,6 +901,7 @@
     </select>
   </label>
   <label class="mfs-row"><input type="checkbox" id="mfs-decay"> After decay (5% of the mines, 15% in a nebula)</label>
+  <label class="mfs-row" title="Treats the simulated field as an enemy field. Own ships on Minesweep sweep it before decay, in order of id, from their position before movement, within its radius + 5 ly."><input type="checkbox" id="mfs-sweep"> Own ships sweep first (enemy field, Minesweep mission)</label>
 </div>
 <div class="mfs-section">
   <div class="mfs-label">Torpedoes</div>
@@ -894,6 +956,14 @@
         });
         panel.querySelector("#mfs-count").addEventListener("focus", () => {
             panel.querySelector("input[name=mfs-mode][value=manual]").checked = true;
+        });
+        // Sweeping needs one fixed torpedo count: the steps mode is locked.
+        panel.querySelector("#mfs-sweep").addEventListener("change", (e) => {
+            const sweep = e.target.checked;
+            const stepsRadio = panel.querySelector("input[name=mfs-mode][value=steps]");
+            if (sweep) panel.querySelector("input[name=mfs-mode][value=manual]").checked = true;
+            stepsRadio.disabled = sweep;
+            panel.querySelector("#mfs-steps-max").disabled = sweep;
         });
         panel.querySelector("#mfs-colors").addEventListener("click", (e) => {
             const button = e.target.closest && e.target.closest("button[data-color]");

@@ -6,6 +6,18 @@ script's header; each version is tagged in Git as `vX.Y.Z`.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] - 2026-12-20
+
+### Added
+
+- Option *Own ships sweep first*: the simulated field is treated as an enemy
+  field and swept by your own ships on the Minesweep mission before decay. In
+  order of ship id, each ship within the field's radius + 5 ly (at its
+  position before movement) sweeps beams × beam type² × 4 mines; the radius is
+  computed again before the next ship. The option needs one fixed number of
+  torpedoes, so the steps mode is locked while it is on. Swept circles are
+  labeled *(swept)*; the list names the ships and the mines they sweep.
+
 ## [0.8.1] - 2026-12-10
 
 ### Fixed
@@ -134,6 +146,7 @@ First published version.
 - Simulations are kept per game in the browser and can be removed one by one
   or all at once.
 
+[0.9.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/derblondehans/Planets-minefield-simulation/compare/v0.6.0...v0.7.0

@@ -46,7 +46,10 @@ Send Info 0.1.1 on).
    and never set automatically. The *max field size* is preset from your race
    and can be changed. Tick *After decay* to see each field after the decay
    of the turn it is laid (5% of the mines, 15% when the field touches a
-   nebula); such circles are labeled *(nebula)*.
+   nebula); such circles are labeled *(nebula)*. Tick *Own ships sweep
+   first* to treat the simulated field as an enemy field that your ships on
+   the Minesweep mission sweep before decay (see *Rules used*); this needs one
+   fixed number of torpedoes, so the steps mode is locked while it is on.
 4. **Torpedoes**: either *all circles in steps of 10 torpedoes* up to a
    maximum number of torpedoes (250 by default; the circles also stop at the
    max field size), or one circle for a given number of torpedoes.
@@ -83,6 +86,17 @@ With *After decay*, from the planets.nu help
 - one turn of decay: mines = round(mines × 0.95) − 1
 - in a nebula (the field's circle overlaps a nebula's circle):
   mines = round(mines × 0.85) − 1
+
+With *Own ships sweep first* (host order: minesweep before movement and
+before decay):
+
+- the simulated field counts as an enemy field; own fields cannot be swept
+- your ships on the Minesweep mission with beams sweep in order of ship id,
+  from their position before movement
+- a ship sweeps when it is within the field's radius + 5 ly; it removes
+  beams × beam type² × 4 mines, and the radius is computed again before the
+  next ship is checked
+- fighter sweeping (Colonies) and starbases are not included
 
 Not simulated: hidden mines, decay over more than one turn, `md*` friendly
 codes.
